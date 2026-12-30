@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>NBRZ Wingsuit</title>
+  <meta name="description" content="Jump off a mountain in a wingsuit. Your arms are the wings. In VR on Meta Quest, or in any browser." />
+  <meta name="theme-color" content="#0b1118" />
+  <link rel="icon" href="../studio/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;700;900&family=Barlow:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="wingsuit.css" />
+  <script type="importmap">{ "imports": { "three": "../studio/vendor/three/build/three.module.min.js" } }</script>
+</head>
+<body data-state="loading">
+  <canvas id="view" aria-label="View from the wingsuit"></canvas>
+
+  <main class="menu">
+    <a class="home" href="../">NBRZ</a>
+    <h1>Wingsuit</h1>
+    <p class="lead">Jump off a 2,800 m ledge. Your arms are the wings. The closer you fly to the rock, the more you score.</p>
+    <div class="loading" role="status" aria-label="Building the mountain"><i id="bar"></i></div>
+    <div class="go">
+      <button id="vr" class="btn primary" hidden>Enter VR</button>
+      <button id="fly" class="btn primary">Fly on this screen</button>
+    </div>
+    <p id="note" class="note" role="status"></p>
+    <div class="options">
+      <div class="seg" role="group" aria-label="Time of day">
+        <button data-sky="dawn">Dawn</button><button data-sky="noon">Midday</button><button data-sky="dusk">Dusk</button>
+      </div>
+      <button class="tog" data-toggle="gates">Light gates</button>
+      <button class="tog" data-toggle="pilot" title="Another wingsuit pilot flies the line ahead of you, trailing smoke">Pilot to chase</button>
+      <button class="tog" data-toggle="music">Music</button>
+      <button class="tog" data-toggle="effects" title="Shake, zoom and slow motion. Screen only: never used in VR">Camera effects</button>
+      <button class="tog" data-toggle="comfort" title="Darkens the edges of your view in hard turns, which helps with motion sickness">VR comfort edges</button>
+    </div>
+    <details>
+      <summary>How to fly in VR</summary>
+      <dl>
+        <dt>Arms wide</dt><dd>Glide</dd>
+        <dt>Arms tucked to your sides</dt><dd>Dive, build speed</dd>
+        <dt>Raise both arms</dt><dd>Flare: trade speed for height</dd>
+        <dt>Lower one arm</dt><dd>Turn that way</dd>
+        <dt>Squeeze both grips</dt><dd>Open the parachute</dd>
+        <dt>B or Y</dt><dd>Back to the ledge</dd>
+      </dl>
+      <p>Clear an arm’s length on every side. New to VR? Start sitting down: pull a trigger on the ledge to fly with the thumbsticks. Stop if you feel queasy.</p>
+    </details>
+    <p id="best" class="note"></p>
+  </main>
+
+  <div class="hud" aria-hidden="true">
+    <div><b id="speed">0</b><span>km/h</span></div>
+    <div><b id="agl">0</b><span>m above ground</span></div>
+    <div><b id="gates">0</b><span>gates</span></div>
+  </div>
+
+  <div id="edge" aria-hidden="true"></div>
+  <div class="score" aria-hidden="true">
+    <b id="score">0</b><em id="mult">×1</em>
+    <div class="flow"><i id="flow"></i></div>
+    <div id="pops"></div>
+  </div>
+
+  <div class="msg" id="msg" hidden>
+    <h2 id="msg-title"></h2>
+    <p id="msg-text"></p>
+    <button id="act" class="btn primary"></button>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
