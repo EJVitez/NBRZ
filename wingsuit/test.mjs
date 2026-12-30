@@ -3,9 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, LEDGE_Y, FINISH_S } from './js/world.js';
 import { Flight, autopilot, EYE } from './js/flight.js';
+import { Score, CLOSE } from './js/score.js';
+import { Feel } from './js/feel.js';
 
 const world = new World();
-const glider = { height: () => -1e6, surface: () => -1e6, normal: () => ({ x: 0, y: 1, z: 0 }), hitsTree: () => false };
+const glider = { height: () => -1e6, surface: () => -1e6, normal: () => ({ x: 0, y: 1, z: 0 }), obstacle: () => 60 };
 
 function settle(input, seconds = 60) {
   const f = new Flight(glider);
@@ -93,4 +95,43 @@ test('the parachute brings you down gently from the finish', () => {
   let t = 0, e = null;
   for (; t < 90 && e !== 'land'; t += 1 / 72) e = f.step(1 / 72, { spread: 1, pitch: 0, bank: 0 });
   assert.equal(e, 'land'); assert.ok(t > 8 && t < 60, `took ${t}`);
+});
+
+test('flying close builds the multiplier, safety drains it, a crash resets it', () => {
+  const s = new Score();
+  for (let t = 0; t < 10; t += 1 / 72) s.update(1 / 72, 6, 45);
+  assert.ok(s.multiplier >= 6, `x${s.multiplier}`);
+  const near = s.points;
+  for (let t = 0; t < 1; t += 1 / 72) s.update(1 / 72, CLOSE + 20, 45);
+  assert.ok(s.multiplier >= 6, 'a short gap is forgiven'); assert.equal(s.points, near);
+  for (let t = 0; t < 8; t += 1 / 72) s.update(1 / 72, CLOSE + 20, 45);
+  assert.equal(s.multiplier, 1);
+  s.nearMiss(); s.crash(); assert.equal(s.flow, 0);
+  assert.equal(s.land(0), 5000); assert.equal(s.land(500), 0);
+});
+
+test('structures are solid, span the canyon, and leave the line open', () => {
+  assert.ok(world.houses.length > 30 && world.cabins.length > 8, `${world.houses.length} houses, ${world.cabins.length} cabins`);
+  const mid = world.bridge[12];
+  assert.ok(world.obstacle(mid) < 0);
+  assert.ok(mid.y - world.height(mid.x, mid.z) > 45, 'room to fly under the bridge');
+  for (const g of world.gates) assert.ok(world.obstacle(g) > 8, `gate at ${g.s} is ${world.obstacle(g)} from something`);
+});
+
+test('under the parachute you slide off buildings, never through them', () => {
+  for (const b of [world.church, ...world.houses.slice(0, 8)]) {
+    const f = new Flight(world);
+    Object.assign(f.pos, { x: b.x + 0.7, y: b.y + 45, z: b.z + 14 }); Object.assign(f.vel, { x: 0, y: -6, z: -12 }); f.deploy();
+    let e = null, worst = 9;
+    for (let t = 0; t < 60 && e !== 'land'; t += 1 / 72) { e = f.step(1 / 72, { spread: 1, pitch: 0, bank: 0 }); worst = Math.min(worst, world.obstacle(f.pos)); }
+    assert.equal(e, 'land'); assert.ok(worst > 0, `went ${-worst} m inside`);
+  }
+});
+
+test('camera shake stays small, always settles, and can be switched off', () => {
+  const f = new Feel(); f.hit(1); f.slowMotion(0.4);
+  let top = 0, slowest = 1;
+  for (let i = 0; i < 144; i++) { slowest = Math.min(slowest, f.update(1 / 72, 0, true)); top = Math.max(top, Math.abs(f.x), Math.abs(f.y), Math.abs(f.z)); }
+  assert.ok(top < 0.1 && slowest < 0.5); assert.equal(f.trauma, 0); assert.ok(Math.abs(f.z) < 1e-3 && f.scale > 0.98);
+  f.reset(); f.hit(1); f.slowMotion(1); assert.equal(f.update(1 / 72, 1, false), 1); assert.equal(f.x, 0);
 });

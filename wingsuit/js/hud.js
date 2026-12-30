@@ -17,7 +17,8 @@ export class Hud {
     this.wrist = canvasPlane(320, 200, 0.13);
     this.panel = canvasPlane(1024, 512, 1.5);
     this.panel.mesh.material.depthTest = false;
-    rig.add(this.wrist.mesh, this.panel.mesh);
+    this.toast = canvasPlane(768, 160, 1.15); this.toast.mesh.material.depthTest = false; this.toastAge = 9;
+    rig.add(this.wrist.mesh, this.panel.mesh, this.toast.mesh);
     this.next = 0;
 
     // A sphere around the head that darkens the edges of view during hard turns, and fades to white on a crash.
@@ -41,6 +42,22 @@ export class Hud {
     this.veil.visible = tight > 0.005 || white > 0.005;
   }
 
+  // Short-lived score note, below eye level so it never covers where you're going.
+  pop(text) {
+    const { g, tex, w, h } = this.toast; this.toastAge = 0;
+    g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.font = `900 104px ${FONT}`;
+    g.shadowColor = 'rgba(4,8,12,.8)'; g.shadowBlur = 18; g.fillStyle = '#f0f0f0'; g.fillText(text, w / 2, 116, w - 40);
+    tex.needsUpdate = true;
+  }
+
+  tick(dt, head) {
+    const m = this.toast.mesh, a = this.toastAge += dt;
+    m.visible = a < 1.3; if (!m.visible) return;
+    m.material.opacity = Math.min(1, (1.3 - a) * 3);
+    m.scale.setScalar(1 + 0.35 * Math.exp(-a * 14)); // lands with a snap, no wobble
+    m.position.set(head.x, head.y - 0.62 + a * 0.07, head.z - 2.4);
+  }
+
   drawWrist(time, stats, hand, elbow, head) {
     const { mesh, g, tex, w, h } = this.wrist;
     mesh.visible = true;
@@ -55,7 +72,7 @@ export class Hud {
       g.fillStyle = color; g.font = `700 58px ${FONT}`; g.fillText(value, x, y + 54);
     };
     cell('KM/H', stats.speed, 24, 34, '#8EF0A4'); cell('ABOVE GROUND', `${stats.agl} m`, 150, 34, stats.agl < 15 ? '#ffb36b' : '#f0f0f0');
-    cell('GLIDE', stats.glide, 24, 126); cell('GATES', stats.gates, 150, 126, '#44D4E8');
+    cell('FLOW', `×${stats.mult}`, 24, 126, stats.mult > 1 ? '#44D4E8' : '#f0f0f0'); cell('SCORE', stats.score, 150, 126);
     tex.needsUpdate = true;
   }
 

@@ -31,7 +31,7 @@ export class Flight {
     Object.assign(this.pos, { x: 0, y: 0, z: 0 });
     Object.assign(this.vel, { x: 0, y: 0, z: 0 });
     this.heading = 0; this.bank = 0; this.spread = 0.3; this.pitch = 0;
-    this.yawRate = 0; this.load = 1; this.canopy = 0; this.mode = 'suit'; this.acc = 0;
+    this.yawRate = 0; this.load = 1; this.canopy = 0; this.mode = 'suit'; this.acc = 0; this.near = 60;
   }
 
   launch(x, y, z) {
@@ -103,7 +103,8 @@ export class Flight {
     v.z += (lift * (uz * cb + rz * side) - drag * fz) * dt;
     p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
 
-    if (this.world.hitsTree(p)) return 'crash';
+    this.near = this.world.obstacle(p);
+    if (this.near < 0.45) return 'crash';
     const gap = p.y - BODY - this.world.surface(p.x, p.z);
     if (gap < 0) {
       // Glancing touches skim off the snow; anything harder is a crash.
@@ -132,6 +133,14 @@ export class Flight {
     v.y = damp(v.y, sink, rate, dt);
     v.z = damp(v.z, -Math.cos(this.heading) * forward, rate, dt);
     p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
+    const touch = 1.2 - this.world.obstacle(p);
+    if (touch > 0) { // slide off roofs, towers and treetops instead of through them
+      const e = 0.2, at = (x, z) => this.world.obstacle({ x, y: p.y, z });
+      const gx = at(p.x + e, p.z) - at(p.x - e, p.z) || 1e-3, gz = at(p.x, p.z + e) - at(p.x, p.z - e), g = Math.hypot(gx, gz);
+      const out = Math.min(touch, 8 * dt), into = Math.min(0, (v.x * gx + v.z * gz) / g);
+      p.x += (gx / g) * out; p.z += (gz / g) * out; p.y -= v.y * dt * 0.8;
+      v.x -= (gx / g) * into; v.z -= (gz / g) * into;
+    }
     const ground = this.world.surface(p.x, p.z);
     if (p.y - EYE <= ground) { p.y = ground + EYE; Object.assign(v, { x: 0, y: 0, z: 0 }); this.bank = this.yawRate = 0; return 'land'; }
     return null;

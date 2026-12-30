@@ -19,7 +19,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 [data-state="menu"] .menu, [data-state="loading"] .menu { display: flex; }
 .home { position: absolute; top: 1.5rem; font: 900 1.4rem/1 var(--fh); color: var(--white); text-decoration: none; }
 h1 { font: 900 clamp(4.2rem, 13vw, 10rem)/.82 var(--fh); letter-spacing: -.02em; text-transform: uppercase; margin-left: -.04em; }
-.lead { font-size: clamp(1.05rem, 2vw, 1.3rem); max-width: 30ch; }
+.lead { font-size: clamp(1.05rem, 2vw, 1.3rem); max-width: 34ch; }
 .loading { width: min(20rem, 70vw); height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); overflow: hidden; }
 .loading i { display: block; height: 100%; background: var(--grad); transform: scaleX(0); transform-origin: left; }
 [data-state="menu"] .loading, [data-state="loading"] :is(.go, .options, details) { display: none; }
@@ -31,7 +31,7 @@ h1 { font: 900 clamp(4.2rem, 13vw, 10rem)/.82 var(--fh); letter-spacing: -.02em;
 .btn.primary { background: var(--grad); color: #05212b; }
 .btn.primary:hover { filter: brightness(1.08); }
 
-.options { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.options { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; max-width: 46rem; }
 .seg { display: flex; border-radius: 999px; background: rgba(7,12,18,.55); padding: 3px; }
 .seg button, .tog { min-height: 2.5rem; padding: 0 1.05rem; border-radius: 999px; font-size: .95rem; color: var(--soft); }
 .seg button[aria-pressed="true"] { background: var(--white); color: var(--ink); }
@@ -52,7 +52,18 @@ dd, details p { color: var(--soft); }
 :is([data-state="flying"], [data-state="crashed"]) .hud { display: flex; }
 .hud div { text-align: center; min-width: 4rem; }
 .hud b { display: block; font: 700 clamp(2rem, 5vw, 3rem)/1 var(--fh); font-variant-numeric: tabular-nums; }
-.hud span { font-size: .85rem; }
+.hud span { font-size: .9rem; font-weight: 500; text-shadow: 0 0 4px rgba(5,10,16,.9), 0 1px 8px rgba(5,10,16,.8); }
+
+.score { position: fixed; top: calc(1.1rem + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: none; text-align: center; pointer-events: none; text-shadow: 0 1px 10px rgba(5,10,16,.75); font-family: var(--fh); }
+:is([data-state="flying"], [data-state="crashed"]) .score { display: block; }
+.score b { font: 900 clamp(2.4rem, 6vw, 3.6rem)/1 var(--fh); font-variant-numeric: tabular-nums; }
+.score em { display: inline-block; margin-left: .7rem; font: 700 clamp(1.5rem, 4vw, 2.2rem)/1 var(--fh); color: #44D4E8; }
+.flow { height: 5px; width: min(15rem, 56vw); margin: .45rem auto 0; border-radius: 3px; background: rgba(7,12,18,.45); overflow: hidden; }
+.flow i { display: block; height: 100%; background: var(--grad); transform: scaleX(0); transform-origin: left; }
+#pops { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); padding-top: .5rem; white-space: nowrap; font-weight: 700; font-size: 1.5rem; line-height: 1.25; }
+#pops div { animation: pop 1.3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes pop { 0% { opacity: 0; transform: scale(1.5); } 12% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-.5rem); } }
+#edge { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(4,8,14,.75) 115%); }
 
 .msg { position: fixed; left: 50%; bottom: 20%; transform: translateX(-50%); width: min(92vw, 34rem); text-align: center; display: none; flex-direction: column; align-items: center; gap: .8rem; text-shadow: 0 1px 14px rgba(5,10,16,.85); }
 :is([data-state="ready"], [data-state="flying"], [data-state="landed"]) .msg { display: flex; }
@@ -64,4 +75,4 @@ dd, details p { color: var(--soft); }
 @media (max-width: 700px) {
   .menu { background: linear-gradient(0deg, rgba(7,12,18,.88), rgba(7,12,18,.35)); justify-content: flex-end; }
 }
-@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } #pops div { animation-timing-function: linear; animation-name: fade; } @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }

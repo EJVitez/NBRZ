@@ -79,6 +79,13 @@ function halfWidth(s) {
 // Rock spires standing in the valley: [s, u, radius, height]
 export const SPIRES = [[980, -26, 15, 95], [1270, 34, 17, 110], [2960, 24, 15, 100], [3230, -32, 18, 125], [3480, 28, 14, 90], [4720, -30, 20, 120], [4960, 40, 18, 105]];
 
+// A river runs from the snow line, over the last cliff and into the lake.
+export const RIVER_FROM = 1900, RIVER_TO = 6900;
+export const riverU = (s) => 8 * Math.sin(s * 0.006);
+export const riverY = (s) => floorY(s) - 1.2;
+
+export const TARGET = { s: 5870, u: 0 }; // where to land
+
 function rawHeight(s, u) {
   const c = center(s), x = c + u, z = s;
   const base = floorY(s);
@@ -118,6 +125,8 @@ function rawHeight(s, u) {
     h -= 42 * smooth(1.15, 0.75, Math.hypot(lx, ls) + fbm(x / 200, z / 200, 2) * 0.2);
     h += smooth(8300, 9500, s) * (350 + ridged(x / 800, z / 800, 5) * 1300);
   }
+  const bed = smooth(12, 5, Math.abs(u - riverU(s))) * smooth(RIVER_FROM, RIVER_FROM + 80, s) * (1 - smooth(6600, RIVER_TO, s));
+  h = lerp(h, Math.min(h, base - 3), bed);
   return h;
 }
 
@@ -140,6 +149,8 @@ export class World {
     }
     this.trees = this.#plant();
     this.gates = this.#placeGates();
+    this.solids = []; // man-made things you can hit: capsules { a, b, r }
+    this.#build();
   }
 
   // Terrain height at a world position (bilinear on the same quads the mesh draws).
@@ -195,7 +206,7 @@ export class World {
       for (let k = 0; k < 4200 && out.length < 1100 * 5; k++) {
         const s = s0 + rand() * CHUNK_ROWS * ROW_STEP;
         const u = (rand() * 2 - 1) * (s > 5000 ? 700 : 330);
-        if (s < 200 || (s > 5010 && s < 5090) || Math.abs(u) < 9) continue;
+        if (s < 200 || (s > 5010 && s < 5090) || Math.abs(u) < 9 || Math.abs(u - riverU(s)) < 10) continue;
         if (s > 5650 && s < 6900 && Math.abs(u) < 170) continue; // keep the landing zone clear
         const x = center(s) + u, z = -s, y = this.height(x, z);
         if (y > 1650 - rand() * 350 || y < 1.5) continue;
@@ -209,17 +220,100 @@ export class World {
     return chunks;
   }
 
-  hitsTree(p) {
+  // Distance to the nearest tree or structure. Below zero means you hit it.
+  obstacle(p) {
+    let best = 60;
+    for (const { a, b, r } of this.solids) {
+      if (Math.abs(p.z - a.z) > 90 && Math.abs(p.z - b.z) > 90) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+      const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1);
+      best = Math.min(best, Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t, p.z - a.z - dz * t) - r);
+    }
     const list = this.trees[Math.floor((-p.z - S_MIN) / (CHUNK_ROWS * ROW_STEP))];
-    if (!list) return false;
+    if (!list) return best;
     for (let i = 0; i < list.length; i += 5) {
       const top = list[i + 1] + list[i + 3];
-      if (p.y > top) continue;
+      if (p.y > top + 12) continue;
       const dx = p.x - list[i], dz = p.z - list[i + 2];
-      const r = 0.5 + (top - p.y) * 0.16; // the cone of the tree at this height
-      if (dx * dx + dz * dz < r * r) return true;
+      const flat = Math.sqrt(dx * dx + dz * dz);
+      if (flat > best + 5) continue;
+      const over = p.y - top; // above the tip, or beside the cone
+      best = Math.min(best, over > 0 ? Math.hypot(flat, over) : flat - 0.5 + over * 0.16);
     }
-    return false;
+    return best;
+  }
+
+  // A world position from course coordinates, sitting on the ground (or `up` above it).
+  at(s, u, up = 0) { const x = center(s) + u; return { x, y: this.height(x, -s) + up, z: -s }; }
+
+  // Where the canyon wall reaches height y, going left (-1) or right (1).
+  wallAt(s, y, dir) {
+    for (let u = 0; u < 1400; u += 2) if (this.height(center(s) + dir * u, -s) > y) return { x: center(s) + dir * (u + 4), y, z: -s };
+    return { x: center(s) + dir * 1400, y, z: -s };
+  }
+
+  // Things people made. Everyone knows how big a house is, so these are what make the
+  // mountain read as huge and your speed read as fast.
+  #build() {
+    const rand = rng(4242), solid = (a, b, r) => this.solids.push({ a, b, r });
+    const house = (s, u, size, yaw) => { const p = this.at(s, u); solid({ ...p, y: p.y + 2 }, { ...p, y: p.y + 4 * size }, 4.2 * size); return { ...p, size, yaw }; };
+    const n = {};
+
+    this.cabins = [];
+    for (let s = 1500; s < 4950; s += 170) for (let k = 0; k < 30; k++) {
+      const u = (rand() < 0.5 ? -1 : 1) * (19 + rand() * 45), p = this.at(s + rand() * 90, u);
+      if (this.normal(p.x, p.z, n).y < 0.9) continue;
+      this.cabins.push(house(-p.z, u, 0.9 + rand() * 0.25, rand() * 6.28)); break;
+    }
+    this.houses = [];
+    for (let k = 0; k < 220 && this.houses.length < 46; k++) {
+      const u = (rand() < 0.5 ? -1 : 1) * (150 + rand() * 190), s = 5760 + rand() * 760;
+      const p = this.at(s, u);
+      if (p.y < 2 || this.normal(p.x, p.z, n).y < 0.93 || this.houses.some((h) => Math.hypot(h.x - p.x, h.z - p.z) < 26)) continue;
+      this.houses.push(house(s, u, 1 + rand() * 0.45, Math.round(rand() * 4) * 1.57 + rand() * 0.3));
+    }
+    this.church = this.at(6120, 128);
+    solid(this.church, { ...this.church, y: this.church.y + 34 }, 4);
+
+    // Rope bridge high across the gorge: fly under it
+    const deckY = this.at(2270, 0).y + 82, A = this.wallAt(2270, deckY, -1), B = this.wallAt(2270, deckY, 1);
+    this.bridge = Array.from({ length: 25 }, (_, i) => { const t = i / 24; return { x: lerp(A.x, B.x, t), y: deckY - 7 * 4 * t * (1 - t), z: A.z }; });
+    for (let i = 0; i < 24; i += 3) solid(this.bridge[i], this.bridge[i + 3], 1.6);
+
+    // Cable car, higher still
+    const cy = this.at(3560, 0).y + 150;
+    this.cable = [this.wallAt(3560, cy, -1), this.wallAt(3560, cy + 18, 1)];
+
+    // Railway viaduct at the foot of the last cliff, tunnel to tunnel
+    this.rail = [this.wallAt(5430, 62, -1), this.wallAt(5430, 62, 1)];
+    solid(...this.rail, 3.2);
+
+    // Hot-air balloons: [s, u, metres above ground]
+    this.balloons = [[760, -95, 150], [1560, 70, 190], [5600, -190, 170], [5760, 210, 230], [6050, -120, 280], [6420, 90, 190], [6700, -300, 240]].map(([s, u, up]) => this.at(s, u, up));
+    for (const b of this.balloons) solid({ ...b, y: b.y - 6 }, { ...b, y: b.y + 2 }, 9);
+
+    this.target = this.at(TARGET.s, TARGET.u);
+  }
+
+  // Grass tufts and boulders, in short chunks so only the near ones are drawn.
+  // Each: Float32Array of [x, y, z, size, tint, …]
+  scatter(perChunk = 4200, length = 128) {
+    const out = [], n = {};
+    for (let s0 = 40; s0 < 6700; s0 += length) {
+      const rand = rng(31 + s0), grass = [], rocks = [];
+      const wide = s0 > 5000 ? 230 : 95;
+      for (let k = 0; k < perChunk; k++) {
+        const s = s0 + rand() * length, u = (rand() + rand() - 1) * wide, x = center(s) + u, z = -s;
+        if (s > 5030 && s < 5085) continue;
+        const y = this.height(x, z), t = rand();
+        if (y < 0 || Math.abs(u - riverU(s)) < 7 && s > RIVER_FROM) continue;
+        const flat = this.normal(x, z, n).y;
+        if (t < 0.045) { if (flat > 0.55) rocks.push(x, y - 0.1, z, 0.35 + rand() ** 5 * 3.4, rand()); }
+        else if (y < 1900 && flat > 0.78 && noise(x / 23, z / 23) > 0.3) grass.push(x, y - 0.05, z, 0.5 + rand() * 0.75, rand());
+      }
+      out.push({ grass: new Float32Array(grass), rocks: new Float32Array(rocks) });
+    }
+    return out;
   }
 
   // Light gates mark a line that is flyable end to end.
